@@ -106,6 +106,47 @@ A research-oriented workspace for evaluating speech recognition systems.
 
 ---
 
+### Streaming Conversational AI
+
+- Progressive token-by-token response generation.
+- NDJSON streaming between the Go backend and React frontend.
+- AbortController-based generation cancellation.
+- Context-aware streaming with conversation memory.
+- Time to First Token (TTFT) measurement.
+- Token generation throughput monitoring.
+- Total inference latency measurement.
+- GPU-accelerated local inference using Apple Metal.
+- Model keep-alive optimization to reduce cold-start latency.
+- Qwen 2.5 7B for multilingual conversational generation.
+
+### Streaming Architecture
+
+```mermaid
+flowchart LR
+    A[User Input] --> B[React Frontend]
+    B --> C[Go Streaming API]
+    C --> D[Conversation Memory]
+    D --> E[Ollama Qwen 7B]
+    E --> F[Token Stream]
+    F --> C
+    C --> G[Progressive Text Rendering]
+    G --> H[Sarvam TTS]
+    H --> I[Audio Playback]
+```
+
+### LLM Performance Metrics
+
+| Metric | Description |
+|---|---|
+| TTFT | Time until the first generated token |
+| Tokens per second | Model generation throughput |
+| Total latency | Complete response generation time |
+| Token count | Number of generated tokens |
+
+Streaming improves perceived responsiveness by displaying
+generated text before the complete response is available.
+It does not necessarily reduce total inference time.
+
 ## System Architecture
 
 ```mermaid
@@ -449,6 +490,25 @@ ENABLE_SARVAM=true go run ./cmd/benchmark audio/sample.wav
 The CLI benchmark evaluates providers concurrently, while the web-based Speech Lab evaluates them sequentially to reduce resource contention.
 
 ---
+
+### Streaming Chat API
+
+**POST `/api/chat/stream`**
+
+Streams AI-generated text using newline-delimited JSON.
+
+```bash
+curl -N http://localhost:8080/api/chat/stream \
+  -H "Content-Type: application/json" \
+  -d '{"session_id":"demo","message":"Explain AI."}'
+```
+
+Supported event types:
+
+- `token`: Incremental generated text.
+- `done`: Final response and performance metrics.
+- `error`: Generation failure.
+```
 
 ## Engineering Highlights
 

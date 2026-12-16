@@ -78,7 +78,7 @@ function App() {
 
             <div>
               <strong>Local AI Engine</strong>
-              <p>Qwen 2.5 · 3B</p>
+              <p>Qwen 2.5 · 7B</p>
             </div>
           </div>
 

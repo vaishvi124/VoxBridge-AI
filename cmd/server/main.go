@@ -213,6 +213,7 @@ func main() {
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /api/speak", speechHandler)
 	mux.HandleFunc("POST /api/chat", chatHandler)
+	mux.HandleFunc("POST /api/chat/stream", streamChatHandler)
 
 	mux.HandleFunc("POST /api/translate", translateHandler)
 

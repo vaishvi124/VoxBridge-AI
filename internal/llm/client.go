@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-const model = "qwen2.5:3b"
+const model = "qwen2.5:7b"
 
 type Message struct {
 	Role    string `json:"role"`

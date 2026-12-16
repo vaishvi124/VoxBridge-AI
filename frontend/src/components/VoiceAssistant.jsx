@@ -11,7 +11,7 @@ import {
   Paperclip,
 } from "lucide-react";
 
-import { request, postJSON } from "../api";
+import { request, postJSON, streamChat } from "../api";
 
 export default function VoiceAssistant() {
   const [messages, setMessages] = useState([]);
@@ -23,6 +23,11 @@ export default function VoiceAssistant() {
   const [autoSpeak, setAutoSpeak] = useState(true);
   const [status, setStatus] = useState("Ready to listen");
   const [error, setError] = useState("");
+  const [streaming, setStreaming] = useState(false);
+const [ttft, setTtft] = useState(null);
+const [tokenSpeed, setTokenSpeed] = useState(null);
+
+const abortRef = useRef(null);
 
   const [metrics, setMetrics] = useState({
     stt: null,
@@ -95,55 +100,112 @@ export default function VoiceAssistant() {
     await player.current.play();
   }
 
-  async function generateReply(text) {
+  
+async function generateReply(text) {
+    const controller = new AbortController();
+  
+    abortRef.current = controller;
+  
+    setStreaming(true);
+    setTtft(null);
+    setTokenSpeed(null);
+  
     setMessages((old) => [
       ...old,
       { role: "user", text },
+      { role: "assistant", text: "" },
     ]);
-
-    setStatus("Generating response...");
-
+  
+    setStatus("Thinking...");
+  
     const responseLanguages = {
-        "en-IN": "English",
-        "hi-IN": "Hindi",
-        "gu-IN": "Gujarati",
-      };
-      
-      const selectedLanguage = responseLanguages[language];
-      
-      const data = await postJSON("/api/chat", {
-        session_id: session.current,
-        message: `Respond strictly in ${selectedLanguage}.
-      Use natural, grammatically correct sentences.
-      If Hindi is selected, use standard Hindi, not Marathi.
-      If Gujarati is selected, use Gujarati script.
-      Do not mix languages unnecessarily.
-      
-      User message: ${text}`,
-      });
-
-    setMessages((old) => [
-      ...old,
-      { role: "assistant", text: data.reply },
-    ]);
-
-    setMetrics((old) => ({
-      ...old,
-      llm: data.latency_ms,
-    }));
-
-    if (autoSpeak) {
-      setStatus("Generating voice...");
-
-      try {
-        await speak(data.reply);
-      } catch {
-        setError(
-          "Text response received, but audio playback failed."
-        );
+      "en-IN": "English",
+      "hi-IN": "Hindi",
+      "gu-IN": "Gujarati",
+    };
+  
+    const selectedLanguage = responseLanguages[language];
+  
+    let answer = "";
+  
+    try {
+      const data = await streamChat(
+        {
+          session_id: session.current,
+          message: `Respond in ${selectedLanguage}.
+  Use natural grammar and short sentences.
+  Use Hindi, not Marathi, when Hindi is selected.
+  Use Gujarati script when Gujarati is selected.
+  
+  User message: ${text}`,
+        },
+  
+        (token) => {
+          answer += token;
+  
+          setStatus("Generating response...");
+  
+          const currentAnswer = answer;
+  
+          setMessages((old) => [
+            ...old.slice(0, -1),
+            {
+              role: "assistant",
+              text: currentAnswer,
+            },
+          ]);
+        },
+  
+        controller.signal
+      );
+  
+      setTtft(data.ttft_ms);
+      setTokenSpeed(data.tokens_per_second);
+  
+      setMetrics((old) => ({
+        ...old,
+        llm: data.latency_ms,
+      }));
+  
+      setStreaming(false);
+  
+      if (autoSpeak && !controller.signal.aborted) {
+        setStatus("Generating voice...");
+  
+        try {
+          await speak(data.reply);
+        } catch {
+          setError(
+            "Response received, but voice playback failed."
+          );
+        }
       }
+    } catch (err) {
+      if (err.name === "AbortError") {
+        setStatus("Generation stopped");
+      } else {
+        setError(err.message);
+      }
+  
+      setMessages((old) => {
+        if (!answer.trim()) {
+          return old.slice(0, -1);
+        }
+  
+        return [
+          ...old.slice(0, -1),
+          {
+            role: "assistant",
+            text: answer + "\n\n[Response interrupted]",
+          },
+        ];
+      });
+    } finally {
+      setStreaming(false);
+      abortRef.current = null;
     }
   }
+  
 
   async function sendMessage(event) {
     event?.preventDefault();
@@ -420,6 +482,17 @@ export default function VoiceAssistant() {
         </div>
       </div>
 
+      {streaming && (
+  <div className="stream-controls">
+    <button
+      className="stop-button"
+      onClick={() => abortRef.current?.abort()}
+    >
+      <Square size={16} />
+      Stop generation
+    </button>
+  </div>
+)}
       <div className="chat-panel">
         {messages.length === 0 && (
           <div className="empty-chat">
@@ -506,21 +579,6 @@ export default function VoiceAssistant() {
         </button>
       </form>
 
-      <div className="metrics-grid">
-        {[
-          ["Speech recognition", metrics.stt],
-          ["AI generation", metrics.llm],
-          ["Voice synthesis", metrics.tts],
-        ].map(([label, value]) => (
-          <div className="metric-card" key={label}>
-            <span>{label}</span>
-            <strong>
-              {value === null ? "—" : `${value} ms`}
-            </strong>
-            <small>Processing latency</small>
-          </div>
-        ))}
       </div>
-    </div>
   );
 }

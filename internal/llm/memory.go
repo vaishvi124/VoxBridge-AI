@@ -103,3 +103,60 @@ func (s *Session) Reset() {
 
 	s.history = nil
 }
+
+func (s *Session) ChatStream(
+	ctx context.Context,
+	text string,
+	onToken func(string) error,
+) (StreamResult, error) {
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	text = strings.TrimSpace(text)
+
+	messages := []Message{
+		{
+			Role:    "system",
+			Content: systemPrompt,
+		},
+	}
+
+	messages = append(messages, s.history...)
+
+	messages = append(messages, Message{
+		Role:    "user",
+		Content: text,
+	})
+
+	result, err := GenerateStream(
+		ctx,
+		messages,
+		onToken,
+	)
+
+	if err != nil {
+		return StreamResult{}, err
+	}
+
+	s.history = append(
+		s.history,
+		Message{
+			Role:    "user",
+			Content: text,
+		},
+		Message{
+			Role:    "assistant",
+			Content: result.Text,
+		},
+	)
+
+	if len(s.history) > maxHistory {
+		s.history = append(
+			[]Message(nil),
+			s.history[len(s.history)-maxHistory:]...,
+		)
+	}
+
+	return result, nil
+}
