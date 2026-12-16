@@ -11,7 +11,7 @@ import (
 	"time"
 )
 
-func Transcribe(audioPath string) (string, error) {
+func TranscribeSarvam(audioPath string) (string, error) {
 	apiKey := os.Getenv("SARVAM_API_KEY")
 	if apiKey == "" {
 		return "", fmt.Errorf("SARVAM_API_KEY not set")
@@ -34,7 +34,6 @@ func Transcribe(audioPath string) (string, error) {
 
 	// Sarvam may require model/language fields (safe defaults)
 	writer.WriteField("model", "saarika:v2.5")
-writer.WriteField("language_code", "unknown")
 	writer.Close()
 
 	req, err := http.NewRequest(
@@ -49,10 +48,10 @@ writer.WriteField("language_code", "unknown")
 	req.Header.Set("api-subscription-key", apiKey)
 	req.Header.Set("Content-Type", writer.FormDataContentType())
 
-client := &http.Client{
-    Timeout: 60 * time.Second,
-}
-resp, err := client.Do(req)
+	client := &http.Client{
+		Timeout: 60 * time.Second,
+	}
+	resp, err := client.Do(req)
 	if err != nil {
 		return "", err
 	}
@@ -78,4 +77,3 @@ resp, err := client.Do(req)
 
 	return "", fmt.Errorf("failed to parse transcription: %s", string(respBytes))
 }
-

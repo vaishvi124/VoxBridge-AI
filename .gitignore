@@ -1,12 +1,40 @@
-# Binaries
-/bin/
-*.exe
+# AI model weights
+ggml-*.bin
 
-# Audio outputs
-audio/*.wav
-!audio/.gitkeep
+# Audio recordings
+*.wav
+*.mp3
+*.webm
+*.m4a
+*.ogg
 
-# OS / Editor files
-.DS_Store
-.idea/
+# Generated benchmark results
+results.csv
+benchmark_results.csv
+
+# Secrets
+.env
+.env.*
+!.env.example
+*.local
+
+# Frontend dependencies and builds
+node_modules/
+dist/
+dist-ssr/
+
+# Logs
+logs/
+*.log
+
+# Editor files
 .vscode/
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# System files
+.DS_Store
