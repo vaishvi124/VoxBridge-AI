@@ -230,10 +230,12 @@ func main() {
 		"POST /api/transcribe",
 		transcribeHandler,
 	)
-
+	mux.Handle("/", http.FileServer(
+		http.Dir("frontend/dist"),
+	))
 	server := &http.Server{
 		Addr:              "127.0.0.1:8080",
-		Handler:           cors(mux),
+		Handler:           protectDemo(limitDemo(cors(mux))),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       60 * time.Second,
 		IdleTimeout:       60 * time.Second,
